@@ -167,11 +167,9 @@ describe('buildVapiAssistantPayload', () => {
     const artifactPlan = payload.artifactPlan as { recordingEnabled: boolean };
     expect(artifactPlan.recordingEnabled).toBe(false);
 
-    const voice = payload.voice as { provider: string; voiceId: string; model: string; language: string };
-    expect(voice.provider).toBe('11labs');
-    expect(voice.voiceId).toBe('FvmvwvObRqIHojkEGh5N');
-    expect(voice.model).toBe('eleven_flash_v2_5');
-    expect(voice.language).toBe('fr');
+    const voice = payload.voice as { provider: string; voiceId: string };
+    expect(voice.provider).toBe('azure');
+    expect(voice.voiceId).toBe('fr-FR-VivienneMultilingualNeural');
 
     const transcriber = payload.transcriber as { provider: string; language: string; model: string };
     expect(transcriber.provider).toBe('deepgram');

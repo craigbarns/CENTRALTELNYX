@@ -79,13 +79,17 @@ export function buildVapiAssistantPayload(
       smartFormat: true,
     },
     voice: {
-      provider: '11labs',
-      voiceId: opts.voiceId ?? 'FvmvwvObRqIHojkEGh5N',
-      model: 'eleven_flash_v2_5',
-      language: 'fr',
-      stability: 0.65,
-      similarityBoost: 0.78,
-      speed: 0.96,
+      provider: 'azure',
+      voiceId: opts.voiceId ?? 'fr-FR-VivienneMultilingualNeural',
+      speed: 1.0,
+      fallbackPlan: {
+        voices: [
+          {
+            provider: 'azure',
+            voiceId: 'fr-FR-DeniseNeural',
+          },
+        ],
+      },
     },
     model: {
       provider: 'openai',
