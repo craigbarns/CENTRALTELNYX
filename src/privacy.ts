@@ -13,17 +13,22 @@ export interface SafeLogEvent {
 }
 
 // French NIR (13 digits + optional 2-digit key):
-// sex [12], year 2 digits, month 01-12 or 20, dept (01-95, 2A/2B, 97x/98x, 99), commune+order (6 digits), optional key (2 digits)
+// - Metropole/Corsica/foreign: sex [12] + YY + MM (01-12/20) + dept (2A/2B/01-95/99) + commune(3) + order(3) + optional key(2)
+// - DOM/TOM (97x/98x):         sex [12] + YY + MM (01-12/20) + dept (97x/98x, possibly spaced as 97 4xx) + commune(2) + order(3) + optional key(2)
 const FRENCH_NIR_REGEX =
-  /\b[12][\s.-]?\d{2}[\s.-]?(?:0[1-9]|1[0-2]|20)[\s.-]?(?:2[ABab]|9[78]\d|0[1-9]|[1-8]\d|9[0-59])[\s.-]?\d{3}[\s.-]?\d{3}(?:[\s.-]?\d{2})?\b/g;
+  /\b[12][\s.-]?\d{2}[\s.-]?(?:0[1-9]|1[0-2]|20)[\s.-]?(?:9[78][\s.-]?\d[\s.-]?\d{2}[\s.-]?\d{3}|(?:2[ABab]|0[1-9]|[1-8]\d|9[0-59])[\s.-]?\d{3}[\s.-]?\d{3})(?:[\s.-]?\d{2})?\b/g;
 
-// IBAN: 2-letter country + 2 check digits + either compact 11-30 alnum or spaced/dashed chunks
-// Spaced chunks must contain a digit or be uppercase so trailing French words (e.g. "svp") are never swallowed.
+// IBAN: 2-letter country + 2 check digits + either compact 11-30 alnum or spaced/dashed chunks (supports both 4-char IBAN & French RIB 5-5-11-2 grouping)
+// Spaced chunks must contain a digit or be uppercase so trailing lowercase French words (e.g. "svp", "merci") are never swallowed.
 const IBAN_REGEX =
-  /\b(?:[A-Z]{2}|[a-z]{2})\d{2}(?:[A-Za-z0-9]{11,30}|(?:[\s-](?:(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{1,4}|[A-Z]{2,4})){3,8})\b/g;
+  /\b(?:[A-Z]{2}|[a-z]{2})\d{2}(?:[A-Za-z0-9]{11,30}|(?:[\s-](?:(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{1,11}|[A-Z]{2,4})){2,8})\b/g;
 
-// Candidate payment card sequences (13 to 19 digits with optional spaces or dashes)
-const CARD_CANDIDATE_REGEX = /(?<!\+)(?<!\d)\d(?:[\s-]?\d){12,18}(?!\d)/g;
+// Realistic payment card formats (avoids merging French 2-digit phone groups + 5-digit postal code):
+// - Contiguous 13-19 digits
+// - 4-4-4-4 (or 4-4-4-1..7) with consistent space, dash, or dot separator
+// - Amex 4-6-5 with consistent space, dash, or dot separator
+const CARD_CANDIDATE_REGEX =
+  /(?<!\+)(?<!\d)(?:\d{13,19}|\d{4}([\s.-])\d{4}\1\d{4}\1\d{1,7}|\d{4}([\s.-])\d{6}\2\d{5})(?!\d)/g;
 
 function passesLuhn(digits: string): boolean {
   let sum = 0;
@@ -63,7 +68,7 @@ export function redactSensitiveText(input: string): { text: string; redactedCoun
   });
 
   text = text.replace(CARD_CANDIDATE_REGEX, (match) => {
-    const digits = match.replace(/[\s-]/g, '');
+    const digits = match.replace(/[\s.-]/g, '');
     if (digits.length >= 13 && digits.length <= 19 && passesLuhn(digits)) {
       redactedCount += 1;
       return REDACTION_TOKEN;

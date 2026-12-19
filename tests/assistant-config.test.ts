@@ -27,6 +27,7 @@ describe('buildAssistantPayload', () => {
     expect(String(payload.instructions).startsWith(systemPrompt.trim())).toBe(true);
     expect(String(payload.instructions)).toContain('{{current_datetime_paris}}');
     expect(String(payload.instructions)).toContain('{{transfer_available}}');
+    expect(String(payload.instructions)).toMatch(/callback_phone.*\{\{caller_phone\}\}/i);
 
     const voice = payload.voice_settings as Record<string, unknown>;
     expect(voice.voice).toBe('Telnyx.Ultra.045b0ec6-3bed-4bc8-b797-b90a7bb5b445');

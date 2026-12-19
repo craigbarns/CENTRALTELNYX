@@ -16,25 +16,56 @@ describe('redactSensitiveText', () => {
     expect(r3.redactedCount).toBe(1);
   });
 
-  it('redacts French IBAN and valid Luhn 16-digit payment card numbers', () => {
+  it('redacts French DOM NIR numbers (971-976, 98x) both spaced and compact', () => {
+    for (const sample of [
+      '1 85 05 974 11 234 56',
+      '290039710512345',
+      '1 85 05 976 11 234',
+      '1 85 05 97 411 234 56',
+    ]) {
+      const res = redactSensitiveText(`Secu ${sample} svp`);
+      expect(res.text).toBe(`Secu ${REDACTION_TOKEN} svp`);
+      expect(res.redactedCount).toBe(1);
+    }
+  });
+
+  it('redacts French IBAN (standard & RIB-spaced) and valid Luhn payment cards (spaced, dashed, dotted)', () => {
     const iban = redactSensitiveText('IBAN FR76 3000 6000 0112 3456 7890 189 svp');
     expect(iban.text).toBe(`IBAN ${REDACTION_TOKEN} svp`);
     expect(iban.redactedCount).toBe(1);
 
+    const ribIban = redactSensitiveText('RIB FR76 30006 00001 12345678901 89 merci');
+    expect(ribIban.text).toBe(`RIB ${REDACTION_TOKEN} merci`);
+    expect(ribIban.redactedCount).toBe(1);
+
+    const groupedIban = redactSensitiveText('IBAN FR76 30006000 01123456 7890189 ok');
+    expect(groupedIban.text).toBe(`IBAN ${REDACTION_TOKEN} ok`);
+    expect(groupedIban.redactedCount).toBe(1);
+
     const card = redactSensitiveText('Carte 4532 1488 0343 6464');
     expect(card.text).toBe(`Carte ${REDACTION_TOKEN}`);
     expect(card.redactedCount).toBe(1);
+
+    const dottedCard = redactSensitiveText('Carte 4532.1488.0343.6464');
+    expect(dottedCard.text).toBe(`Carte ${REDACTION_TOKEN}`);
+    expect(dottedCard.redactedCount).toBe(1);
 
     const nonLuhn = redactSensitiveText('Ref 4532 1488 0343 6467');
     expect(nonLuhn.text).toBe('Ref 4532 1488 0343 6467');
     expect(nonLuhn.redactedCount).toBe(0);
   });
 
-  it('never falsely redacts French phone numbers or Marseille postal codes and addresses', () => {
-    const text = 'Appeler 06 38 51 81 37 ou +33 6 12 34 56 78 ou 0491001122 - 68 Avenue de Saint-Menet, 13011 Marseille';
-    const res = redactSensitiveText(text);
-    expect(res.text).toBe(text);
-    expect(res.redactedCount).toBe(0);
+  it('never falsely redacts French phone numbers followed by Marseille postal codes or years', () => {
+    for (const text of [
+      'Appeler 06 38 51 81 37 ou +33 6 12 34 56 78 ou 0491001122 - 68 Avenue de Saint-Menet, 13011 Marseille',
+      'Patient 06 38 51 81 37 13005 Marseille',
+      'Patient 06 38 51 81 37 13013 Marseille',
+      'Rappel 06 12 34 56 78 2030 prevu',
+    ]) {
+      const res = redactSensitiveText(text);
+      expect(res.text).toBe(text);
+      expect(res.redactedCount).toBe(0);
+    }
   });
 });
 

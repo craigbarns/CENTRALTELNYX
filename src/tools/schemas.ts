@@ -28,21 +28,23 @@ export function isToolName(name: string): name is ToolName {
   return (TOOL_NAMES as readonly string[]).includes(name);
 }
 
-const requiredText = (max = 300) =>
+const requiredText = (max = 500) =>
   z
     .string()
     .transform((s) => s.trim())
-    .pipe(z.string().min(1, 'Champ requis vide').max(max));
+    .pipe(z.string().min(1, 'Champ requis vide'))
+    .transform((s) => (s.length > max ? s.slice(0, max).trimEnd() : s));
 
-const optionalText = (max = 300) =>
+const optionalText = (max = 500) =>
   z.preprocess((val) => {
     if (val === null || val === undefined) return undefined;
     if (typeof val === 'string') {
       const trimmed = val.trim();
-      return trimmed.length === 0 ? undefined : trimmed;
+      if (trimmed.length === 0) return undefined;
+      return trimmed.length > max ? trimmed.slice(0, max).trimEnd() : trimmed;
     }
     return val;
-  }, z.string().max(max).optional());
+  }, z.string().optional());
 
 const frenchBool = z.preprocess((val) => {
   if (typeof val === 'boolean') return val;

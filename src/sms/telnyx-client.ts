@@ -14,11 +14,19 @@ export type DispatchSmsConfig = Pick<
   | 'dryRunSms'
 >;
 
-const TELNYX_MESSAGES_URL = 'https://api.telnyx.com/v2/messages';
-const REQUEST_TIMEOUT_MS = 8000;
-const RETRY_DELAY_MS = 300;
+export interface SendDispatchSmsOptions {
+  now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
+}
 
-function sleep(ms: number): Promise<void> {
+const TELNYX_MESSAGES_URL = 'https://api.telnyx.com/v2/messages';
+// Total deadline strictly below Telnyx tool webhook timeout_ms (10000ms) to avoid split-brain SMS delivery
+export const SMS_TOTAL_BUDGET_MS = 8500;
+const PER_ATTEMPT_CAP_MS = 4500;
+const RETRY_DELAY_MS = 300;
+const MIN_RETRY_REMAINING_MS = 1500;
+
+function defaultSleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
@@ -26,6 +34,7 @@ export async function sendDispatchSms(
   text: string,
   config: DispatchSmsConfig,
   fetchImpl: typeof fetch = fetch,
+  opts: SendDispatchSmsOptions = {},
 ): Promise<SmsSendResult> {
   if (config.dryRunSms) {
     return {
@@ -34,6 +43,10 @@ export async function sendDispatchSms(
       dryRun: true,
     };
   }
+
+  const now = opts.now ?? Date.now;
+  const sleepFn = opts.sleep ?? defaultSleep;
+  const deadline = now() + SMS_TOTAL_BUDGET_MS;
 
   const payload = JSON.stringify({
     from: config.telnyxSmsFrom,
@@ -45,6 +58,17 @@ export async function sendDispatchSms(
   const maxAttempts = 2;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const remainingMs = deadline - now();
+    if (remainingMs <= 0) {
+      return {
+        ok: false,
+        errorCode: 'SMS_TIMEOUT_OR_NETWORK',
+        retryable: true,
+      };
+    }
+
+    const attemptTimeoutMs = Math.max(500, Math.min(PER_ATTEMPT_CAP_MS, remainingMs));
+
     try {
       const response = await fetchImpl(TELNYX_MESSAGES_URL, {
         method: 'POST',
@@ -54,7 +78,7 @@ export async function sendDispatchSms(
           Accept: 'application/json',
         },
         body: payload,
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        signal: AbortSignal.timeout(attemptTimeoutMs),
       });
 
       if (response.ok) {
@@ -66,8 +90,13 @@ export async function sendDispatchSms(
       }
 
       const status = response.status;
-      if (status >= 500 && attempt < maxAttempts) {
-        await sleep(RETRY_DELAY_MS);
+      const canRetry =
+        status >= 500 &&
+        attempt < maxAttempts &&
+        deadline - now() - RETRY_DELAY_MS >= MIN_RETRY_REMAINING_MS;
+
+      if (canRetry) {
+        await sleepFn(RETRY_DELAY_MS);
         continue;
       }
 
@@ -78,8 +107,12 @@ export async function sendDispatchSms(
         retryable: status >= 500,
       };
     } catch {
-      if (attempt < maxAttempts) {
-        await sleep(RETRY_DELAY_MS);
+      const canRetry =
+        attempt < maxAttempts &&
+        deadline - now() - RETRY_DELAY_MS >= MIN_RETRY_REMAINING_MS;
+
+      if (canRetry) {
+        await sleepFn(RETRY_DELAY_MS);
         continue;
       }
       return {

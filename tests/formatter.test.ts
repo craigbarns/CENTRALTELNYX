@@ -28,6 +28,27 @@ describe('normalizeGsm7 & truncateSms', () => {
     expect(out.startsWith(`${header}\n${patient}`)).toBe(true);
     expect(out.endsWith('...')).toBe(true);
   });
+
+  it('enforces GSM-7 septet ceiling <= 450 (counting extended chars like [ ] | as 2 septets)', () => {
+    const gsm7Septets = (s: string) => s.length + (s.match(/[\^{}\\\[~\]|]/g)?.length ?? 0);
+    const sms = formatReservationSms({
+      patient_name: 'Mme Dupont Marie',
+      callback_phone: '06 12 34 56 78',
+      transport_date: '22/12/2026',
+      appointment_time: '10h30',
+      pickup_address: '12 rue [Batiment A] | Escalier B | ' + 'Marseille '.repeat(25),
+      destination_facility: 'Institut Paoli-Calmettes [Service Oncologie]',
+      needs_return: 'oui',
+      has_prescription: 'oui',
+      trip_frequency: 'regulier',
+      recurring_schedule: 'Lundi [8h] | Mercredi [10h] | Vendredi [14h] '.repeat(6),
+      assistance_needs: 'Fauteuil [pliant] | accompagnant | ' + 'precisions '.repeat(20),
+    });
+
+    expect(gsm7Septets(sms)).toBeLessThanOrEqual(450);
+    expect(sms).toContain('[NOUVELLE RESA] Central Taxi');
+    expect(sms).toContain('06 12 34 56 78');
+  });
 });
 
 describe('format*Sms', () => {

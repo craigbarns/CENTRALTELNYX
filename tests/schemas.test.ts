@@ -120,6 +120,34 @@ describe('validateToolPayload', () => {
       expect(res.issues.join(' ')).toMatch(/patient_name/i);
     }
   });
+
+  it('accepts verbose free-text fields (> 200 chars) by cleanly capping instead of failing validation', () => {
+    const longSchedule = 'Lundi matin 8h30, mercredi apres-midi 14h00, vendredi matin 9h00 pendant 6 semaines - '.repeat(4);
+    expect(longSchedule.length).toBeGreaterThan(250);
+
+    const resa = validateToolPayload('enregistrer_reservation', {
+      patient_name: 'Mme Dupont Marie',
+      callback_phone: '06 12 34 56 78',
+      transport_date: '22/12/2026',
+      appointment_time: '10h30',
+      pickup_address: '12 rue de la Republique, 13002 Marseille',
+      destination_facility: 'Institut Paoli-Calmettes',
+      needs_return: 'oui',
+      has_prescription: 'oui',
+      trip_frequency: 'regulier',
+      recurring_schedule: longSchedule,
+      assistance_needs: 'Fauteuil pliant et accompagnant '.repeat(12),
+    });
+    expect(resa.ok).toBe(true);
+
+    const cb = validateToolPayload('demander_rappel_responsable', {
+      callback_phone: '0677889900',
+      urgency: 'normale',
+      reason: 'dossier_complexe',
+      summary: 'Explication detaillee du dossier medical administratif sans numero secu '.repeat(8),
+    });
+    expect(cb.ok).toBe(true);
+  });
 });
 
 describe('buildTelnyxToolDefinitions', () => {

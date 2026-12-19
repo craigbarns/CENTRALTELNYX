@@ -94,11 +94,32 @@ export function normalizeGsm7(input: string): string {
     .trim();
 }
 
+const GSM7_EXTENDED_CHAR_REGEX = /[\^{}\\\[~\]|]/;
+
+export function gsm7Length(text: string): number {
+  let septets = 0;
+  for (const ch of text) {
+    septets += GSM7_EXTENDED_CHAR_REGEX.test(ch) ? 2 : 1;
+  }
+  return septets;
+}
+
 export function truncateSms(text: string, maxLength: number = DEFAULT_MAX_SMS_LENGTH): string {
-  if (text.length <= maxLength) return text;
+  if (gsm7Length(text) <= maxLength) return text;
   const suffix = '...';
   if (maxLength <= suffix.length) return suffix.slice(0, maxLength);
-  return `${text.slice(0, maxLength - suffix.length).trimEnd()}${suffix}`;
+
+  const budget = maxLength - suffix.length;
+  let used = 0;
+  let cutIndex = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    const cost = GSM7_EXTENDED_CHAR_REGEX.test(ch) ? 2 : 1;
+    if (used + cost > budget) break;
+    used += cost;
+    cutIndex = i + 1;
+  }
+  return `${text.slice(0, cutIndex).trimEnd()}${suffix}`;
 }
 
 function cleanField(val: string | undefined): { value: string; redactedCount: number } {

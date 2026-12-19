@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { sendDispatchSms } from '../src/sms/telnyx-client.js';
+import { sendDispatchSms, SMS_TOTAL_BUDGET_MS } from '../src/sms/telnyx-client.js';
 
 const baseConfig = {
   telnyxApiKey: 'KEY_TEST_123',
@@ -101,5 +101,25 @@ describe('sendDispatchSms', () => {
       expect(res.dryRun).toBe(true);
       expect(res.messageId).toMatch(/^dry-run-/);
     }
+  });
+
+  it('keeps total SMS dispatch + retry budget strictly below Telnyx 10s webhook timeout and skips retry when budget is nearly exhausted', async () => {
+    expect(SMS_TOTAL_BUDGET_MS).toBeLessThanOrEqual(9000);
+
+    let nowMs = 1000;
+    const spy = vi.fn<typeof fetch>(async () => {
+      // Simulate attempt 1 taking 7500ms before returning 502 (only 1000ms left in budget)
+      nowMs += 7500;
+      return new Response('Bad Gateway', { status: 502 });
+    });
+
+    const res = await sendDispatchSms('Slow 502', baseConfig, spy, { now: () => nowMs });
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(res).toEqual({
+      ok: false,
+      errorCode: 'TELNYX_502',
+      httpStatus: 502,
+      retryable: true,
+    });
   });
 });
