@@ -172,14 +172,14 @@ describe('buildVapiAssistantPayload', () => {
       voiceId: string;
       model: string;
       language: string;
-      chunkPlan: { enabled: boolean; minCharacters: number; formatPlan: { enabled: boolean } };
+      fallbackPlan: { voices: Array<{ provider: string; voiceId: string; model: string }> };
     };
     expect(voice.provider).toBe('cartesia');
     expect(voice.voiceId).toBe('65b25c5d-ff07-4687-a04c-da2f43ef6fa9');
     expect(voice.model).toBe('sonic-3');
     expect(voice.language).toBe('fr');
-    expect(voice.chunkPlan.enabled).toBe(true);
-    expect(voice.chunkPlan.formatPlan.enabled).toBe(false);
+    // Same speaker on fallback so voice never switches identity mid-call
+    expect(voice.fallbackPlan.voices[0]?.voiceId).toBe('65b25c5d-ff07-4687-a04c-da2f43ef6fa9');
 
     const stopSpeakingPlan = payload.stopSpeakingPlan as {
       numWords: number;
@@ -188,9 +188,16 @@ describe('buildVapiAssistantPayload', () => {
     };
     expect(stopSpeakingPlan.numWords).toBeGreaterThanOrEqual(2);
 
-    const transcriber = payload.transcriber as { provider: string; language: string; model: string };
+    const transcriber = payload.transcriber as {
+      provider: string;
+      language: string;
+      model: string;
+      keyterm: string[];
+    };
     expect(transcriber.provider).toBe('deepgram');
     expect(transcriber.language).toBe('fr');
+    expect(transcriber.keyterm).toContain('Paoli-Calmettes');
+    expect(payload.serverMessages).toEqual(['tool-calls', 'status-update']);
 
     const model = payload.model as {
       provider: string;

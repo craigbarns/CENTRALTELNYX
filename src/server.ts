@@ -93,7 +93,7 @@ export function createApp(config: AppConfig, deps: ServerDeps = {}): Express {
 
   app.use(
     express.json({
-      limit: '64kb',
+      limit: '512kb',
       verify: (req, _res, buf) => {
         (req as RequestWithRawBody).rawBody = Buffer.from(buf);
       },
@@ -351,19 +351,29 @@ export function createApp(config: AppConfig, deps: ServerDeps = {}): Express {
     res.status(200).json({ results });
   });
 
-  // Malformed JSON / unhandled error handler without leaking body PII
+  // Malformed JSON / payload too large / unhandled error handler without leaking body PII
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-    const isSyntaxErr =
-      err instanceof SyntaxError && 'status' in err && (err as { status?: number }).status === 400;
+    const errStatus =
+      err && typeof err === 'object' && 'status' in err
+        ? (err as { status?: number }).status
+        : undefined;
+    const isSyntaxErr = err instanceof SyntaxError && errStatus === 400;
+    const isTooLarge = errStatus === 413;
+    const statusCode = isSyntaxErr ? 400 : isTooLarge ? 413 : 500;
+    const errorCode = isSyntaxErr
+      ? 'INVALID_JSON'
+      : isTooLarge
+        ? 'PAYLOAD_TOO_LARGE'
+        : 'INTERNAL_ERROR';
     log({
       requestId: crypto.randomUUID(),
       event: 'http_error',
       status: 'error',
-      errorCode: isSyntaxErr ? 'INVALID_JSON' : 'INTERNAL_ERROR',
+      errorCode,
     });
-    res.status(isSyntaxErr ? 400 : 500).json({
+    res.status(statusCode).json({
       ok: false,
-      error_code: isSyntaxErr ? 'INVALID_JSON' : 'INTERNAL_ERROR',
+      error_code: errorCode,
     });
   });
 

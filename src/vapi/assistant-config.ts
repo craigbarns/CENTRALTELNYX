@@ -77,26 +77,34 @@ export function buildVapiAssistantPayload(
       model: 'nova-3',
       language: 'fr',
       smartFormat: true,
+      keyterm: [
+        'Central Taxi',
+        'CPAM',
+        'Paoli-Calmettes',
+        'Timone',
+        'Saint-Menet',
+        'Conception',
+        'Clairval',
+        'Sainte-Marguerite',
+        'Aubagne',
+        'Allauch',
+        'Plan-de-Cuques',
+        'chimiothérapie',
+        'radiothérapie',
+        'dialyse',
+      ],
     },
     voice: {
       provider: 'cartesia',
       model: 'sonic-3',
       voiceId: opts.voiceId ?? '65b25c5d-ff07-4687-a04c-da2f43ef6fa9',
       language: 'fr',
-      chunkPlan: {
-        enabled: true,
-        minCharacters: 30,
-        punctuationBoundaries: ['.', '!', '?', ';', ':'],
-        formatPlan: {
-          enabled: false,
-        },
-      },
       fallbackPlan: {
         voices: [
           {
-            provider: '11labs',
-            model: 'eleven_flash_v2_5',
-            voiceId: 'FvmvwvObRqIHojkEGh5N',
+            provider: 'cartesia',
+            model: 'sonic-2',
+            voiceId: opts.voiceId ?? '65b25c5d-ff07-4687-a04c-da2f43ef6fa9',
             language: 'fr',
           },
         ],
@@ -105,7 +113,7 @@ export function buildVapiAssistantPayload(
     model: {
       provider: 'openai',
       model: opts.model ?? 'gpt-4.1',
-      temperature: 0.3,
+      temperature: 0.2,
       maxTokens: 600,
       messages: [
         {
@@ -134,6 +142,7 @@ export function buildVapiAssistantPayload(
         enabled: opts.recordingEnabled ?? false,
       },
     },
+    serverMessages: ['tool-calls', 'status-update'],
     server: serverConfig,
   };
 }
