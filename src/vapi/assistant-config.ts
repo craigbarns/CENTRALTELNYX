@@ -42,7 +42,7 @@ export function buildVapiAssistantPayload(
         body_parameters: { properties: Record<string, unknown>; required: string[] };
       };
       if (w.name === 'enregistrer_reservation') {
-        w.description = "Transmet la demande par SMS. Utiliser uniquement après le résumé du trajet et l'accord explicite du patient sur ce résumé. Un accord sur le numéro ne suffit jamais.";
+        w.description = "Transmet la demande à l'équipe. Utiliser uniquement après le résumé du trajet et l'accord explicite du patient sur ce résumé. Un accord sur le numéro ne suffit jamais.";
         w.body_parameters.properties.confirmation_trajet = {
           type: 'string',
           enum: ['trajet_confirme', 'telephone_seul', 'en_attente'],

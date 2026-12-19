@@ -11,6 +11,9 @@ export interface AppConfig {
   telnyxMessagingProfileId: string;
   telnyxSmsFrom: string;
   smsProvider: SmsProvider;
+  dispatchChannel?: 'email' | 'sms';
+  emailFrom?: string;
+  dryRunEmail?: boolean;
   brevoApiKey?: string;
   transferPhoneNumber?: string;
   telnyxFromNumber?: string;
@@ -77,6 +80,9 @@ const rawEnvSchema = z.object({
   TELNYX_SMS_FROM: smsFromSchema.default('CentralTaxi'),
   SMS_PROVIDER: z.preprocess(emptyToUndefined, z.enum(['telnyx', 'brevo']).optional()),
   BREVO_API_KEY: z.preprocess(emptyToUndefined, z.string().trim().optional()),
+  DISPATCH_CHANNEL: z.enum(['email', 'sms']).default('sms'),
+  EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().trim().email().optional()),
+  DRY_RUN_EMAIL: envBool(false),
   TRANSFER_PHONE_NUMBER: z.preprocess(emptyToUndefined, z.string().trim().optional()),
   TELNYX_FROM_NUMBER: z.preprocess(emptyToUndefined, z.string().trim().optional()),
   DRY_RUN_SMS: envBool(false),
@@ -112,7 +118,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const smsProvider: SmsProvider =
     parsed.SMS_PROVIDER ?? (parsed.BREVO_API_KEY ? 'brevo' : 'telnyx');
 
-  if (smsProvider === 'brevo' && !parsed.BREVO_API_KEY) {
+  if (parsed.DISPATCH_CHANNEL === 'email' && !parsed.DRY_RUN_EMAIL && (!parsed.BREVO_API_KEY || !parsed.EMAIL_FROM)) {
+    throw new Error('BREVO_API_KEY and EMAIL_FROM are required when DISPATCH_CHANNEL=email.');
+  }
+  if (parsed.DISPATCH_CHANNEL === 'sms' && smsProvider === 'brevo' && !parsed.BREVO_API_KEY) {
     throw new Error('BREVO_API_KEY is required when SMS_PROVIDER=brevo.');
   }
 
@@ -125,6 +134,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     telnyxMessagingProfileId: parsed.TELNYX_MESSAGING_PROFILE_ID,
     telnyxSmsFrom: parsed.TELNYX_SMS_FROM,
     smsProvider,
+    dispatchChannel: parsed.DISPATCH_CHANNEL,
+    emailFrom: parsed.EMAIL_FROM,
+    dryRunEmail: parsed.DRY_RUN_EMAIL,
     brevoApiKey: parsed.BREVO_API_KEY,
     transferPhoneNumber,
     telnyxFromNumber,

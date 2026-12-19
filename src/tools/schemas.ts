@@ -37,7 +37,7 @@ const requiredText = (max = 500) =>
     .transform((s) => (s.length > max ? s.slice(0, max).trimEnd() : s));
 
 // A partial dictation or an unresolved caller variable is not a callback number.
-// Preserve the caller's formatting in the dispatch SMS.
+// Preserve the caller's formatting in the notification.
 const callbackPhone = z.string().trim().max(40).refine((value) => {
   try {
     const phone = normalizeE164(value);
@@ -231,7 +231,7 @@ export function buildTelnyxToolDefinitions(
   const tools: Array<Record<string, unknown>> = [
     webhookTool(
       'enregistrer_reservation',
-      'Transmet par SMS au responsable Central Taxi une nouvelle demande de reservation de transport medical assis (ponctuelle ou reguliere) apres reformulation et confirmation par le patient.',
+      'Transmet au responsable Central Taxi une nouvelle demande de reservation de transport medical assis (ponctuelle ou reguliere) apres reformulation et confirmation par le patient.',
       {
         type: 'object',
         properties: {
@@ -279,7 +279,7 @@ export function buildTelnyxToolDefinitions(
     ),
     webhookTool(
       'demander_retour_hopital',
-      'Transmet en priorite par SMS au responsable une demande de taxi retour d un patient apres son rendez-vous medical.',
+      'Transmet en priorite au responsable une demande de taxi retour d un patient apres son rendez-vous medical.',
       {
         type: 'object',
         properties: {
@@ -294,7 +294,7 @@ export function buildTelnyxToolDefinitions(
     ),
     webhookTool(
       'signaler_retard_chauffeur',
-      'Signale en urgence par SMS au responsable un chauffeur en retard afin de verifier immediatement la situation.',
+      'Signale en urgence au responsable un chauffeur en retard afin de verifier immediatement la situation.',
       {
         type: 'object',
         properties: {
@@ -313,7 +313,7 @@ export function buildTelnyxToolDefinitions(
     ),
     webhookTool(
       'modifier_ou_annuler_transport',
-      'Transmet par SMS au responsable une demande de modification ou d annulation d un transport existant.',
+      'Transmet au responsable une demande de modification ou d annulation d un transport existant.',
       {
         type: 'object',
         properties: {
@@ -338,7 +338,7 @@ export function buildTelnyxToolDefinitions(
     ),
     webhookTool(
       'demander_rappel_responsable',
-      'Transmet par SMS au responsable une demande de rappel (demande d un humain, tarif, reclamation, trajet eloigne, dossier complexe ou absence de prescription).',
+      'Transmet au responsable une demande de rappel (demande d un humain, tarif, reclamation, trajet eloigne, dossier complexe ou absence de prescription).',
       {
         type: 'object',
         properties: {

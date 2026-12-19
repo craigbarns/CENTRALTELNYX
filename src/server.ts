@@ -12,6 +12,8 @@ import {
 } from './sms/formatter.js';
 import type { SmsSendResult } from './sms/telnyx-client.js';
 import { dispatchSms } from './sms/dispatch.js';
+import { formatDispatchEmail } from './email/formatter.js';
+import { sendDispatchEmail } from './email/brevo-client.js';
 import { logSafeEvent } from './privacy.js';
 import { formatParisContext } from './time.js';
 
@@ -20,6 +22,7 @@ interface RequestWithRawBody extends Request {
 }
 
 export interface ServerDeps {
+  sendEmail?: typeof sendDispatchEmail;
   sendSms?: (text: string, config: AppConfig) => Promise<SmsSendResult>;
   now?: () => Date;
   log?: typeof logSafeEvent;
@@ -118,6 +121,9 @@ interface ToolExecutionResult {
 
 export function createApp(config: AppConfig, deps: ServerDeps = {}): Express {
   const sendSms = deps.sendSms ?? dispatchSms;
+  const sendEmail = deps.sendEmail ?? sendDispatchEmail;
+  const channel = config.dispatchChannel ?? 'sms';
+  const dryRun = channel === 'email' ? config.dryRunEmail : config.dryRunSms;
   const now = deps.now ?? (() => new Date());
   const log = deps.log ?? logSafeEvent;
 
@@ -183,27 +189,29 @@ export function createApp(config: AppConfig, deps: ServerDeps = {}): Express {
       };
     }
 
-    const smsText = formatValidatedSms(validated.data, callerPhone);
-    const sendResult = await sendSms(smsText, config);
+    const sendResult = channel === 'email'
+      ? await sendEmail(formatDispatchEmail(validated.data, callerPhone, now()), config)
+      : await sendSms(formatValidatedSms(validated.data, callerPhone), config);
 
-    if (!sendResult.ok || sendResult.dryRun || config.dryRunSms) {
-      const simulated = sendResult.ok;
+    if (!sendResult.ok || sendResult.dryRun || dryRun) {
+      const simulated = Boolean(dryRun || ('dryRun' in sendResult && sendResult.dryRun));
+      const failureCode = `${channel.toUpperCase()}_${simulated ? 'DRY_RUN' : 'DELIVERY_FAILED'}`;
       log({
         requestId,
-        event: simulated ? 'tool_sms_simulated' : 'tool_sms_failed',
+        event: `tool_${channel}_${simulated ? 'simulated' : 'failed'}`,
         tool: rawToolName,
         status: simulated ? 'dry_run' : 'error',
-        channel: 'sms',
+        channel,
         durationMs: Date.now() - startedAt,
-        errorCode: simulated ? 'SMS_DRY_RUN' : sendResult.errorCode,
+        errorCode: sendResult.ok ? failureCode : sendResult.errorCode,
       });
       return {
         httpStatus: 200,
         body: {
           ok: false,
-          error_code: simulated ? 'SMS_DRY_RUN' : 'SMS_DELIVERY_FAILED',
+          error_code: failureCode,
           instruction_pour_sophie: simulated
-            ? "Mode test. Aucun SMS envoyé. Ne confirmez pas la transmission."
+            ? "Mode test. Aucun message envoyé. Ne confirmez pas la transmission."
             : "Échec technique de la transmission. NE DITES PAS que la demande a été transmise. Informez simplement le patient d'un souci technique temporaire et invitez-le à rappeler le 06 38 51 81 37 ou à écrire à contact@central-taxi.fr.",
         },
       };
@@ -211,11 +219,11 @@ export function createApp(config: AppConfig, deps: ServerDeps = {}): Express {
 
     log({
       requestId,
-      event: 'tool_sms_sent',
+      event: `tool_${channel}_sent`,
       tool: rawToolName,
       status: 'ok',
-      channel: 'sms',
-      telnyxMessageId: sendResult.messageId,
+      channel,
+      telnyxMessageId: channel === 'sms' ? sendResult.messageId : undefined,
       durationMs: Date.now() - startedAt,
     });
 
@@ -223,10 +231,10 @@ export function createApp(config: AppConfig, deps: ServerDeps = {}): Express {
       httpStatus: 200,
       body: {
         ok: true,
-        channel: 'sms',
-        message_id: sendResult.messageId,
+        channel,
+        message_id: channel === 'sms' ? sendResult.messageId : requestId,
         instruction_pour_sophie:
-          "Transmission SMS confirmée au responsable. Vous pouvez maintenant informer le patient que sa demande a bien été transmise à notre équipe.",
+          "Vous pouvez informer la personne que sa demande a bien été transmise à notre équipe. Le transport reste à confirmer par le responsable.",
       },
     };
   }
@@ -235,9 +243,11 @@ export function createApp(config: AppConfig, deps: ServerDeps = {}): Express {
     res.status(200).json({
       status: 'ok',
       service: 'central-taxi-telnyx',
-      sms_provider: config.smsProvider,
+      dispatch_channel: channel,
+      ...(channel === 'email'
+        ? { email_provider: 'brevo', dry_run_email: dryRun }
+        : { sms_provider: config.smsProvider, dry_run_sms: dryRun }),
       transfer_available: config.transferAvailable,
-      dry_run_sms: config.dryRunSms,
     });
   });
 
@@ -388,8 +398,8 @@ export function createApp(config: AppConfig, deps: ServerDeps = {}): Express {
             ok: false,
             error_code: missing ? 'CONFIRMATION_UNAVAILABLE' : 'CONFIRMATION_REQUIRED',
             instruction_pour_sophie: missing
-              ? "Aucun SMS envoyé. Vérification indisponible. Proposez un rappel par le responsable et attendez l'accord avant de demander le rappel."
-              : "Aucun SMS envoyé. Résumez le trajet, demandez « C'est bien cela ? » et attendez la confirmation du trajet avant de réessayer.",
+              ? "Aucun message envoyé. Vérification indisponible. Proposez un rappel par le responsable et attendez l'accord avant de demander le rappel."
+              : "Aucun message envoyé. Résumez le trajet, demandez « C'est bien cela ? » et attendez la confirmation du trajet avant de réessayer.",
           }),
         });
         continue;

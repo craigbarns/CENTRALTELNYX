@@ -9,10 +9,20 @@ Le script `npm run setup:vapi` assemble le texte métier de `prompts/sophie-syst
 - Sophie demande l'accord de l'appelant pour réutiliser son numéro. Si la personne dicte un autre numéro, Sophie en vérifie les deux derniers chiffres séparément du résumé du trajet.
 - Une relance intervient après 12 secondes de silence. La limite de silence est de 40 secondes.
 - Pour réserver, Sophie doit renseigner `confirmation_trajet` avec `trajet_confirme`. Le serveur vérifie la dernière question et la réponse dans les messages reçus, sans les conserver. Un accord sur le téléphone seul entraîne une demande de confirmation du trajet. Si l'échange est absent, la réservation est bloquée et Sophie propose un rappel.
-- `POST /webhooks/vapi` reçoit les cinq outils avec authentification par `X-Vapi-Secret`. Une demande de réservation ou de rappel exige un numéro complet. Le mode `DRY_RUN_SMS=true` renvoie `ok: false` avec `SMS_DRY_RUN` pour éviter toute annonce de transmission.
+- `POST /webhooks/vapi` reçoit les cinq outils avec authentification par `X-Vapi-Secret`. Une demande de réservation ou de rappel exige un numéro complet.
 - Le numéro gratuit Vapi sert à recevoir des appels. Les [appels sortants internationaux](https://docs.vapi.ai/calls/outbound-calling) nécessitent un numéro importé compatible.
 
-Pour tester sans contacter le responsable, exécuter `npm test`. La suite utilise des SMS simulés et vérifie notamment les numéros incomplets, les doublons dans une même requête et les requêtes volumineuses.
+Pour tester sans contacter le responsable, exécuter `npm test`. La suite simule les services d’envoi et vérifie les numéros incomplets, les doublons dans une même requête et les refus du fournisseur.
+
+## Notifications par e-mail
+
+Avec `DISPATCH_CHANNEL=email`, les réservations, retours, retards, modifications, annulations et demandes de rappel sont adressés à **contact@central-taxi.fr**. Le destinataire est fixé côté serveur. Les données de l’appelant restent dans le corps du message. Les urgences sont signalées dans l’objet. Aucun SMS de secours n’est envoyé.
+
+1. Renseigner `BREVO_API_KEY` et `EMAIL_FROM` dans les variables du service Railway. Utiliser une adresse [vérifiée dans Brevo](https://app.brevo.com/senders).
+2. Si le filtrage IP est actif, vérifier l’IP sortante du service et [autoriser cette IP dans Brevo](https://app.brevo.com/security/authorised_ips). Une IP dynamique peut changer après un déploiement.
+3. En local, garder `DRY_RUN_EMAIL=true`. Ce mode ne contacte pas Brevo et renvoie `EMAIL_DRY_RUN`. En production, définir `DRY_RUN_EMAIL=false`. Vérifier `dispatch_channel` et `dry_run_email` sur `GET /health`. Cette route ne teste pas la livraison.
+
+Sophie peut annoncer la transmission dès que Brevo renvoie un identifiant de message. Le responsable doit encore confirmer le trajet. En cas d’échec ou de délai dépassé, le serveur renvoie `EMAIL_DELIVERY_FAILED` et ne réessaie pas automatiquement pour éviter les doublons.
 
 ## Architecture
 
@@ -26,7 +36,7 @@ Pour tester sans contacter le responsable, exécuter `npm test`. La suite utilis
   - `GET /health` : vérification d'état Railway.
   - `POST /webhooks/telnyx/init` (signé Ed25519 Telnyx) : injecte la date/heure exacte `Europe/Paris`, le numéro appelant et `transfer_available`.
   - `POST /webhooks/tools/:toolName` (protégé par `X-Webhook-Secret`) : 5 outils synchrones (`enregistrer_reservation`, `demander_retour_hopital`, `signaler_retard_chauffeur`, `modifier_ou_annuler_transport`, `demander_rappel_responsable`).
-  - Destinataire SMS **verrouillé côté serveur** sur `+33638518137` (`DISPATCH_PHONE_NUMBER`), formatage GSM-7 (≤ 450 car.), masquage automatique des NIR / IBAN / cartes bancaires, zéro PII dans les logs.
+  - Masquage des numéros de sécurité sociale, IBAN et numéros de cartes détectés. Les journaux du webhook ne contiennent ni le texte du message ni les coordonnées du patient.
   - Garde-fou anti-boucle : le transfert d'appel natif vers `+33638518137` est désactivé par défaut (puisque votre `06 38 51 81 37` renvoie vers Sophie quand vous êtes indisponible).
 
 ## Commandes locales
@@ -42,9 +52,12 @@ npm run test:sms       # Dry-run local (ajouter -- --live pour un vrai SMS test)
 npm run attach:number -- +33XXXXXXXXX  # Rattache n'importe quel numero Telnyx a Sophie
 ```
 
-## SMS France via Brevo (recommandé si Telnyx est en Trial)
+## Ancien mode SMS
 
-Ajoutez simplement dans les variables Railway :
+Le canal SMS reste disponible pour les anciennes installations où `DISPATCH_CHANNEL` est absent. Pour le sélectionner explicitement avec Brevo, utiliser les paramètres suivants.
+- `DISPATCH_CHANNEL=sms`
+- `DISPATCH_PHONE_NUMBER` au format international
+- `DRY_RUN_SMS=true` pour simuler l’envoi
 - `SMS_PROVIDER=brevo`
 - `BREVO_API_KEY=<votre clé API Brevo>`
 - `TELNYX_SMS_FROM=CentralTaxi`
