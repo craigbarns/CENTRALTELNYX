@@ -80,10 +80,12 @@ export function buildVapiAssistantPayload(
     },
     voice: {
       provider: '11labs',
-      voiceId: opts.voiceId ?? '5d9jEFwkzN2grNaI7bw1',
-      model: 'eleven_multilingual_v2',
-      stability: 0.55,
-      similarityBoost: 0.75,
+      voiceId: opts.voiceId ?? 'FvmvwvObRqIHojkEGh5N',
+      model: 'eleven_flash_v2_5',
+      language: 'fr',
+      stability: 0.65,
+      similarityBoost: 0.78,
+      speed: 0.96,
     },
     model: {
       provider: 'openai',

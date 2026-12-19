@@ -118,7 +118,7 @@ async function main(): Promise<void> {
     publicBaseUrl,
     serverCredentialId,
     model: process.env.VAPI_AI_MODEL?.trim() || 'gpt-4.1',
-    voiceId: process.env.VAPI_VOICE_ID?.trim() || '5d9jEFwkzN2grNaI7bw1',
+    voiceId: process.env.VAPI_VOICE_ID?.trim() || 'FvmvwvObRqIHojkEGh5N',
     recordingEnabled: (process.env.VAPI_RECORDING_ENABLED ?? 'false').toLowerCase() === 'true',
   });
 

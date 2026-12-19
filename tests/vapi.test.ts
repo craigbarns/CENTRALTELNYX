@@ -158,7 +158,6 @@ describe('buildVapiAssistantPayload', () => {
       toolAddendum,
       publicBaseUrl: 'https://sophie.up.railway.app',
       serverCredentialId: 'cred-vapi-1',
-      voiceId: '5d9jEFwkzN2grNaI7bw1',
     });
 
     expect(payload.name).toBe('Sophie - Central Taxi');
@@ -168,9 +167,11 @@ describe('buildVapiAssistantPayload', () => {
     const artifactPlan = payload.artifactPlan as { recordingEnabled: boolean };
     expect(artifactPlan.recordingEnabled).toBe(false);
 
-    const voice = payload.voice as { provider: string; voiceId: string };
+    const voice = payload.voice as { provider: string; voiceId: string; model: string; language: string };
     expect(voice.provider).toBe('11labs');
-    expect(voice.voiceId).toBe('5d9jEFwkzN2grNaI7bw1');
+    expect(voice.voiceId).toBe('FvmvwvObRqIHojkEGh5N');
+    expect(voice.model).toBe('eleven_flash_v2_5');
+    expect(voice.language).toBe('fr');
 
     const transcriber = payload.transcriber as { provider: string; language: string; model: string };
     expect(transcriber.provider).toBe('deepgram');
