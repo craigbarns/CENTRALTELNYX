@@ -45,9 +45,31 @@ describe('buildAssistantPayload', () => {
     expect(payload.dynamic_variables_webhook_url).toBe(
       'https://sophie.up.railway.app/webhooks/telnyx/init',
     );
+    expect(payload.dynamic_variables_webhook_timeout_ms).toBe(3000);
+
+    const interruption = payload.interruption_settings as {
+      start_speaking_plan: {
+        wait_seconds: number;
+        transcription_endpointing_plan: {
+          on_punctuation_seconds: number;
+          on_no_punctuation_seconds: number;
+          on_number_seconds: number;
+        };
+      };
+    };
+    expect(interruption.start_speaking_plan.wait_seconds).toBeGreaterThanOrEqual(0.6);
+    expect(
+      interruption.start_speaking_plan.transcription_endpointing_plan.on_number_seconds,
+    ).toBeGreaterThanOrEqual(1.0);
+    expect(
+      interruption.start_speaking_plan.transcription_endpointing_plan.on_no_punctuation_seconds,
+    ).toBeGreaterThanOrEqual(1.2);
 
     const tools = payload.tools as Array<Record<string, unknown>>;
     expect(tools.filter((t) => t.type === 'webhook')).toHaveLength(5);
+    for (const w of tools.filter((t) => t.type === 'webhook')) {
+      expect(w.timeout_ms).toBe(10000);
+    }
     expect(tools.filter((t) => t.type === 'hangup')).toHaveLength(1);
     expect(tools.filter((t) => t.type === 'transfer')).toHaveLength(0);
   });

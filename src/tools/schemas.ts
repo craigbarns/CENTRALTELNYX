@@ -202,6 +202,7 @@ export function buildTelnyxToolDefinitions(
     bodyParameters: Record<string, unknown>,
   ): Record<string, unknown> => ({
     type: 'webhook',
+    timeout_ms: 10000,
     webhook: {
       name,
       description,

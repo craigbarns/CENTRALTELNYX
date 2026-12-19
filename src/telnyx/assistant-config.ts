@@ -67,7 +67,20 @@ export function buildAssistantPayload(
     privacy_settings: {
       data_retention: opts.dataRetention,
     },
+    interruption_settings: {
+      enable: true,
+      disable_greeting_interruption: false,
+      start_speaking_plan: {
+        wait_seconds: 0.7,
+        transcription_endpointing_plan: {
+          on_punctuation_seconds: 0.5,
+          on_no_punctuation_seconds: 1.5,
+          on_number_seconds: 1.2,
+        },
+      },
+    },
     dynamic_variables_webhook_url: `${base}/webhooks/telnyx/init`,
+    dynamic_variables_webhook_timeout_ms: 3000,
     dynamic_variables: {
       current_datetime_paris: 'non renseigne',
       current_date_iso_paris: 'non renseigne',
