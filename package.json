@@ -1,0 +1,32 @@
+{
+  "name": "central-taxi-telnyx",
+  "version": "1.0.0",
+  "description": "Sophie - Receptionniste telephonique virtuelle Central Taxi (Telnyx AI Assistants + Railway)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsx watch src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "setup:telnyx": "tsx scripts/setup-telnyx.ts",
+    "attach:number": "tsx scripts/attach-number.ts",
+    "test:sms": "tsx scripts/test-sms.ts"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.1",
+    "@types/node": "^22.13.10",
+    "@types/supertest": "^6.0.2",
+    "supertest": "^7.0.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.9"
+  }
+}
