@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "setup:telnyx": "tsx scripts/setup-telnyx.ts",
+    "setup:vapi": "tsx scripts/setup-vapi.ts",
     "attach:number": "tsx scripts/attach-number.ts",
     "test:sms": "tsx scripts/test-sms.ts"
   },

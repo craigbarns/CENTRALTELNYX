@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export type SmsProvider = 'telnyx' | 'brevo';
+
 export interface AppConfig {
   port: number;
   telnyxApiKey: string;
@@ -8,6 +10,8 @@ export interface AppConfig {
   dispatchPhoneNumber: string;
   telnyxMessagingProfileId: string;
   telnyxSmsFrom: string;
+  smsProvider: SmsProvider;
+  brevoApiKey?: string;
   transferPhoneNumber?: string;
   telnyxFromNumber?: string;
   transferAvailable: boolean;
@@ -71,6 +75,8 @@ const rawEnvSchema = z.object({
   DISPATCH_PHONE_NUMBER: z.string().trim().default('+33638518137'),
   TELNYX_MESSAGING_PROFILE_ID: z.string().trim().min(1, 'TELNYX_MESSAGING_PROFILE_ID is required'),
   TELNYX_SMS_FROM: smsFromSchema.default('CentralTaxi'),
+  SMS_PROVIDER: z.preprocess(emptyToUndefined, z.enum(['telnyx', 'brevo']).optional()),
+  BREVO_API_KEY: z.preprocess(emptyToUndefined, z.string().trim().optional()),
   TRANSFER_PHONE_NUMBER: z.preprocess(emptyToUndefined, z.string().trim().optional()),
   TELNYX_FROM_NUMBER: z.preprocess(emptyToUndefined, z.string().trim().optional()),
   DRY_RUN_SMS: envBool(false),
@@ -103,6 +109,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   }
 
   const transferAvailable = Boolean(transferPhoneNumber && telnyxFromNumber);
+  const smsProvider: SmsProvider =
+    parsed.SMS_PROVIDER ?? (parsed.BREVO_API_KEY ? 'brevo' : 'telnyx');
+
+  if (smsProvider === 'brevo' && !parsed.BREVO_API_KEY) {
+    throw new Error('BREVO_API_KEY is required when SMS_PROVIDER=brevo.');
+  }
 
   return {
     port: parsed.PORT,
@@ -112,6 +124,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     dispatchPhoneNumber,
     telnyxMessagingProfileId: parsed.TELNYX_MESSAGING_PROFILE_ID,
     telnyxSmsFrom: parsed.TELNYX_SMS_FROM,
+    smsProvider,
+    brevoApiKey: parsed.BREVO_API_KEY,
     transferPhoneNumber,
     telnyxFromNumber,
     transferAvailable,

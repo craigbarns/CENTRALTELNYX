@@ -26,6 +26,7 @@ function makeConfig(publicKeyBase64: string): AppConfig {
     dispatchPhoneNumber: '+33638518137',
     telnyxMessagingProfileId: 'prof-123',
     telnyxSmsFrom: 'CentralTaxi',
+    smsProvider: 'telnyx',
     transferAvailable: false,
     dryRunSms: false,
     telnyxAiModel: 'openai/gpt-4.1',

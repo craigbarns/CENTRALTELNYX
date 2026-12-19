@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadConfig } from '../src/config.js';
 import { formatCallbackSms } from '../src/sms/formatter.js';
-import { sendDispatchSms } from '../src/sms/telnyx-client.js';
+import { dispatchSms } from '../src/sms/dispatch.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const ENV_PATH = path.join(ROOT, '.env');
@@ -26,11 +26,12 @@ async function main(): Promise<void> {
   });
 
   console.log(`Mode: ${isLive ? 'LIVE (envoie un vrai SMS)' : 'DRY-RUN (aucun SMS envoye)'}`);
+  console.log(`Fournisseur SMS: ${config.smsProvider}`);
   console.log(`Destinataire verrouille: ${config.dispatchPhoneNumber}`);
   console.log(`Expediteur: ${config.telnyxSmsFrom}`);
   console.log(`Longueur GSM-7: ${sampleSms.length} caracteres\n---\n${sampleSms}\n---`);
 
-  const result = await sendDispatchSms(sampleSms, config);
+  const result = await dispatchSms(sampleSms, config);
   console.log('Resultat:', JSON.stringify(result, null, 2));
   if (!result.ok) {
     process.exit(1);

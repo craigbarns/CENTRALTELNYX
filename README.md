@@ -24,10 +24,18 @@ npm install
 npm test          # Suite Vitest (config, RGPD, SMS GSM-7, schemas, auth Ed25519, serveur)
 npm run typecheck # Verification TypeScript stricte
 npm run build     # Compilation dist/
-npm run setup:telnyx   # Provisionne/met a jour Messaging Profile FR + Assistant Sophie
+npm run setup:telnyx   # Provisionne/met a jour Messaging Profile FR + Assistant Sophie sur Telnyx
+npm run setup:vapi     # Provisionne/met a jour Assistant Sophie + numero dedie gratuit sur Vapi
 npm run test:sms       # Dry-run local (ajouter -- --live pour un vrai SMS test)
 npm run attach:number -- +33XXXXXXXXX  # Rattache n'importe quel numero Telnyx a Sophie
 ```
+
+## SMS France via Brevo (recommandé si Telnyx est en Trial)
+
+Ajoutez simplement dans les variables Railway :
+- `SMS_PROVIDER=brevo`
+- `BREVO_API_KEY=<votre clé API Brevo>`
+- `TELNYX_SMS_FROM=CentralTaxi`
 
 ## Tester Sophie immédiatement
 
