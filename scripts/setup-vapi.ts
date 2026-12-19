@@ -163,16 +163,33 @@ async function main(): Promise<void> {
   );
 
   if (!sophieNumber) {
-    const createdNum = await vapiRequest<{ id: string; number?: string; name?: string }>(
-      apiKey,
-      'POST',
-      '/phone-number',
-      {
-        provider: 'vapi',
-        name: 'Central Taxi - Sophie',
-        assistantId,
-      },
-    );
+    const candidateAreaCodes = process.env.VAPI_AREA_CODE?.trim()
+      ? [process.env.VAPI_AREA_CODE.trim()]
+      : ['929', '231', '386', '415'];
+
+    let createdNum: { id: string; number?: string; name?: string } | undefined;
+    let lastError: unknown;
+    for (const areaCode of candidateAreaCodes) {
+      try {
+        createdNum = await vapiRequest<{ id: string; number?: string; name?: string }>(
+          apiKey,
+          'POST',
+          '/phone-number',
+          {
+            provider: 'vapi',
+            name: 'Central Taxi - Sophie',
+            numberDesiredAreaCode: areaCode,
+            assistantId,
+          },
+        );
+        break;
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    if (!createdNum) {
+      throw lastError instanceof Error ? lastError : new Error('Failed to provision Vapi number');
+    }
     sophieNumber = createdNum;
     console.log(`Provisioned dedicated free Vapi phone number: ${createdNum.number ?? createdNum.id}`);
   } else if (sophieNumber.assistantId !== assistantId) {
