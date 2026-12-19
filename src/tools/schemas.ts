@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalizeE164 } from '../config.js';
 import type {
   ReservationSmsInput,
   HospitalReturnSmsInput,
@@ -34,6 +35,17 @@ const requiredText = (max = 500) =>
     .transform((s) => s.trim())
     .pipe(z.string().min(1, 'Champ requis vide'))
     .transform((s) => (s.length > max ? s.slice(0, max).trimEnd() : s));
+
+// A partial dictation or an unresolved caller variable is not a callback number.
+// Preserve the caller's formatting in the dispatch SMS.
+const callbackPhone = z.string().trim().max(40).refine((value) => {
+  try {
+    const phone = normalizeE164(value);
+    return !phone.startsWith('+33') || /^\+33[1-9]\d{8}$/.test(phone);
+  } catch {
+    return false;
+  }
+}, 'Numéro de rappel incomplet. Vérifier les dix chiffres en France ou le numéro international avec indicatif.');
 
 const optionalText = (max = 500) =>
   z.preprocess((val) => {
@@ -82,7 +94,7 @@ function lowerNormalizedEnum<T extends readonly [string, ...string[]]>(values: T
 export const enregistrerReservationSchema = z
   .object({
     patient_name: requiredText(120),
-    callback_phone: requiredText(40),
+    callback_phone: callbackPhone,
     transport_date: requiredText(80),
     appointment_time: requiredText(40),
     pickup_time: optionalText(60),
@@ -131,7 +143,7 @@ export const modifierOuAnnulerSchema = z
 export const demanderRappelSchema = z
   .object({
     patient_name: optionalText(120),
-    callback_phone: requiredText(40),
+    callback_phone: callbackPhone,
     urgency: lowerNormalizedEnum(['haute', 'normale'] as const),
     reason: lowerNormalizedEnum([
       'transfert_indisponible',

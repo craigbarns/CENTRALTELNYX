@@ -17,16 +17,7 @@ export function buildVapiAssistantPayload(
   const base = opts.publicBaseUrl.replace(/\/+$/, '');
   const webhookUrl = `${base}/webhooks/vapi`;
 
-  // Adapt dynamic placeholders cleanly for Vapi's Liquid templates in Europe/Paris
-  const vapiAddendum = opts.toolAddendum
-    .replace(
-      '{{current_datetime_paris}} ({{current_date_iso_paris}})',
-      '{{"now" | date: "%A %d %B %Y, %H:%M", "Europe/Paris"}}',
-    )
-    .replaceAll('{{caller_phone}}', '{{customer.number}}')
-    .replaceAll('{{transfer_available}}', 'non');
-
-  const fullPrompt = `${opts.systemPrompt.trim()}\n\n${vapiAddendum.trim()}\n`;
+  const fullPrompt = `${opts.systemPrompt.trim()}\n\n${opts.toolAddendum.trim()}\n`;
 
   const serverConfig: Record<string, unknown> = {
     url: webhookUrl,
@@ -70,13 +61,23 @@ export function buildVapiAssistantPayload(
     endCallMessage:
       "Merci d'avoir appelé Central Taxi. Je vous souhaite une excellente journée. Au revoir.",
     maxDurationSeconds: 900,
-    silenceTimeoutSeconds: 30,
+    silenceTimeoutSeconds: 40,
+    hooks: [
+      {
+        name: 'sophie_presence',
+        on: 'customer.speech.timeout',
+        options: { timeoutSeconds: 12, triggerMaxCount: 1, triggerResetMode: 'onUserSpeech' },
+        do: [{ type: 'say', exact: ['Je suis toujours là. Prenez votre temps, je vous écoute.'] }],
+      },
+    ],
     backgroundDenoisingEnabled: true,
     transcriber: {
       provider: 'deepgram',
       model: 'nova-3',
       language: 'fr',
-      smartFormat: true,
+      // Keep spoken digits without holding the turn for automatic entity formatting.
+      smartFormat: false,
+      numerals: true,
       keyterm: [
         'Central Taxi',
         'CPAM',
@@ -124,16 +125,17 @@ export function buildVapiAssistantPayload(
       tools: vapiTools,
     },
     startSpeakingPlan: {
-      waitSeconds: 0.7,
+      waitSeconds: 0.45,
       transcriptionEndpointingPlan: {
-        onPunctuationSeconds: 0.5,
-        onNoPunctuationSeconds: 1.5,
-        onNumberSeconds: 1.2,
+        onPunctuationSeconds: 0.4,
+        onNoPunctuationSeconds: 1.35,
+        onNumberSeconds: 1.6,
       },
     },
     stopSpeakingPlan: {
       numWords: 2,
-      voiceSeconds: 0.3,
+      interruptionPhrases: ['non', 'attendez', 'stop', 'pardon', 'je corrige'],
+      acknowledgementPhrases: ['hum hum', 'très bien', "d'accord"],
       backoffSeconds: 1.0,
     },
     artifactPlan: {

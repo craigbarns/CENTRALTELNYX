@@ -153,23 +153,25 @@ export function createApp(config: AppConfig, deps: ServerDeps = {}): Express {
     const smsText = formatValidatedSms(validated.data, callerPhone);
     const sendResult = await sendSms(smsText, config);
 
-    if (!sendResult.ok) {
+    if (!sendResult.ok || sendResult.dryRun || config.dryRunSms) {
+      const simulated = sendResult.ok;
       log({
         requestId,
-        event: 'tool_sms_failed',
+        event: simulated ? 'tool_sms_simulated' : 'tool_sms_failed',
         tool: rawToolName,
-        status: 'error',
+        status: simulated ? 'dry_run' : 'error',
         channel: 'sms',
         durationMs: Date.now() - startedAt,
-        errorCode: sendResult.errorCode,
+        errorCode: simulated ? 'SMS_DRY_RUN' : sendResult.errorCode,
       });
       return {
         httpStatus: 200,
         body: {
           ok: false,
-          error_code: 'SMS_DELIVERY_FAILED',
-          instruction_pour_sophie:
-            "Échec technique de la transmission. NE DITES PAS que la demande a été transmise. Informez simplement le patient d'un souci technique temporaire et invitez-le à rappeler le 06 38 51 81 37 ou à écrire à contact@central-taxi.fr.",
+          error_code: simulated ? 'SMS_DRY_RUN' : 'SMS_DELIVERY_FAILED',
+          instruction_pour_sophie: simulated
+            ? "Mode test. Aucun SMS envoyé. Ne confirmez pas la transmission."
+            : "Échec technique de la transmission. NE DITES PAS que la demande a été transmise. Informez simplement le patient d'un souci technique temporaire et invitez-le à rappeler le 06 38 51 81 37 ou à écrire à contact@central-taxi.fr.",
         },
       };
     }
@@ -316,23 +318,23 @@ export function createApp(config: AppConfig, deps: ServerDeps = {}): Express {
     }
 
     const callObj = asRecord(message?.call);
-    const customerObj = asRecord(callObj?.customer);
+    const customerObj = asRecord(callObj?.customer) ?? asRecord(message?.customer);
     const callerPhone = pickString(customerObj?.number, req.header('x-caller-phone'));
 
-    const rawCalls = Array.isArray(message?.toolCallList)
-      ? message.toolCallList
-      : Array.isArray(message?.toolCalls)
-        ? message.toolCalls
-        : [];
+    // Vapi may supply the same invocation in several representations.
+    const rawCalls = [message?.toolCallList, message?.toolCalls, message?.toolWithToolCallList]
+      .find((list): list is unknown[] => Array.isArray(list) && list.length > 0) ?? [];
 
     const results: Array<{ toolCallId: string; result: string }> = [];
 
     for (const item of rawCalls) {
-      const callRec = asRecord(item);
-      const toolCallId = pickString(callRec?.id) ?? crypto.randomUUID();
+      const wrapper = asRecord(item);
+      const callRec = asRecord(wrapper?.toolCall) ?? wrapper;
+      const toolCallId = pickString(callRec?.id);
+      if (!toolCallId || results.some((result) => result.toolCallId === toolCallId)) continue;
       const fnRec = asRecord(callRec?.function);
       const toolName = pickString(fnRec?.name, callRec?.name) ?? '';
-      let rawArgs: unknown = fnRec?.arguments ?? callRec?.arguments ?? {};
+      let rawArgs: unknown = fnRec?.arguments ?? callRec?.arguments ?? callRec?.parameters ?? {};
       if (typeof rawArgs === 'string') {
         try {
           rawArgs = JSON.parse(rawArgs);
@@ -348,6 +350,11 @@ export function createApp(config: AppConfig, deps: ServerDeps = {}): Express {
       });
     }
 
+    if (!results.length) {
+      log({ requestId, event: 'vapi_tool_calls_invalid', status: 'invalid' });
+      res.status(400).json({ ok: false, error_code: 'INVALID_TOOL_CALLS' });
+      return;
+    }
     res.status(200).json({ results });
   });
 

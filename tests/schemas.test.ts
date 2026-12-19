@@ -7,6 +7,16 @@ import {
 } from '../src/tools/schemas.js';
 
 describe('validateToolPayload', () => {
+  it.each(['06 39 98 00 42', '+33 6 39 98 00 42', '0033 6 39 98 00 42', '+32 470 12 34 56'])(
+    'accepts a complete callback phone %s',
+    (callback_phone) => {
+      const result = validateToolPayload('demander_rappel_responsable', {
+        callback_phone, urgency: 'normale', reason: 'tarif', summary: 'Demande de tarif',
+      });
+      expect(result.ok).toBe(true);
+    },
+  );
+
   it('recognizes all 5 valid tool names and rejects unknown names', () => {
     expect(TOOL_NAMES).toHaveLength(5);
     for (const name of TOOL_NAMES) {

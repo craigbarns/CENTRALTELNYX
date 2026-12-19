@@ -1,6 +1,17 @@
 # Sophie — Réceptionniste Virtuelle Central Taxi (Telnyx + Railway)
 
-Réceptionniste téléphonique vocale IA francophone pour **Central Taxi** (`www.central-taxi.fr`, Saint-Menet, Marseille 11e), propulsée par **Telnyx AI Assistants** et un service webhook sécurisé déployé sur **Railway**.
+Réceptionniste téléphonique francophone pour **Central Taxi** (`www.central-taxi.fr`, Saint-Menet, Marseille 11e). Vapi et Telnyx AI Assistants partagent le même service de traitement des demandes sur Railway.
+
+## Sophie sur Vapi
+
+Le script `npm run setup:vapi` assemble le texte métier de `prompts/sophie-system-prompt.md` et les consignes propres à Vapi de `prompts/vapi-addendum.md`. Il met à jour l'assistante, ses outils et la connexion à Railway. Il peut aussi provisionner un numéro si aucun n'est associé. Un déploiement Railway seul ne modifie pas les réglages vocaux.
+
+- Sophie demande l'accord de l'appelant pour réutiliser son numéro. Si la personne dicte un autre numéro, Sophie en vérifie les deux derniers chiffres séparément du résumé du trajet.
+- Une relance intervient après 12 secondes de silence. La limite de silence est de 40 secondes.
+- `POST /webhooks/vapi` reçoit les cinq outils avec authentification par `X-Vapi-Secret`. Une demande de réservation ou de rappel exige un numéro complet. Le mode `DRY_RUN_SMS=true` renvoie `ok: false` avec `SMS_DRY_RUN` pour éviter toute annonce de transmission.
+- Le numéro gratuit Vapi sert à recevoir des appels. Les [appels sortants internationaux](https://docs.vapi.ai/calls/outbound-calling) nécessitent un numéro importé compatible.
+
+Pour tester sans contacter le responsable, exécuter `npm test`. La suite utilise des SMS simulés et vérifie notamment les numéros incomplets, les doublons dans une même requête et les requêtes volumineuses.
 
 ## Architecture
 

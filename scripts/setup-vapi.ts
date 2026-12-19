@@ -108,7 +108,7 @@ async function main(): Promise<void> {
   const webhookSecret = requireEnv('WEBHOOK_SECRET');
 
   const systemPrompt = fs.readFileSync(path.join(ROOT, 'prompts/sophie-system-prompt.md'), 'utf8');
-  const toolAddendum = fs.readFileSync(path.join(ROOT, 'prompts/tool-addendum.md'), 'utf8');
+  const toolAddendum = fs.readFileSync(path.join(ROOT, 'prompts/vapi-addendum.md'), 'utf8');
 
   const serverCredentialId = await ensureServerCredential(apiKey, webhookSecret);
 
