@@ -8,6 +8,7 @@ Le script `npm run setup:vapi` assemble le texte métier de `prompts/sophie-syst
 
 - Sophie demande l'accord de l'appelant pour réutiliser son numéro. Si la personne dicte un autre numéro, Sophie en vérifie les deux derniers chiffres séparément du résumé du trajet.
 - Une relance intervient après 12 secondes de silence. La limite de silence est de 40 secondes.
+- Pour réserver, Sophie doit renseigner `confirmation_trajet` avec `trajet_confirme`. Si Vapi fournit l'échange oral, le serveur vérifie aussi la dernière question et la réponse. Sans historique, il dépend du champ déclaré par Sophie. Un accord sur le téléphone seul doit entraîner une demande de confirmation du trajet.
 - `POST /webhooks/vapi` reçoit les cinq outils avec authentification par `X-Vapi-Secret`. Une demande de réservation ou de rappel exige un numéro complet. Le mode `DRY_RUN_SMS=true` renvoie `ok: false` avec `SMS_DRY_RUN` pour éviter toute annonce de transmission.
 - Le numéro gratuit Vapi sert à recevoir des appels. Les [appels sortants internationaux](https://docs.vapi.ai/calls/outbound-calling) nécessitent un numéro importé compatible.
 

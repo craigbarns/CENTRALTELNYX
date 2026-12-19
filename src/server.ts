@@ -63,6 +63,36 @@ function extractToolArguments(body: unknown): unknown {
   return root;
 }
 
+// Inspect the most recent exchange only, without persisting or logging speech.
+// With transcripts disabled, Vapi may supply just the system message.
+function hasTripConfirmation(args: unknown, artifact: unknown): boolean {
+  if (asRecord(args)?.confirmation_trajet !== 'trajet_confirme') return false;
+  const history = asRecord(artifact);
+  const turns = [history?.messages, history?.messagesOpenAIFormatted]
+    .find((list): list is unknown[] =>
+      Array.isArray(list) && list.some((item) => asRecord(item)?.role === 'user'),
+    );
+  if (!turns) return true;
+
+  let answer = '';
+  for (const item of turns.toReversed()) {
+    const turn = asRecord(item);
+    const words = pickString(turn?.message, turn?.content)
+      ?.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, ' ').trim();
+    if (!words) continue;
+    if (turn?.role === 'user') {
+      answer = words + ' ' + answer;
+    } else if (answer && (turn?.role === 'bot' || turn?.role === 'assistant')) {
+      if (/se termine|derniers chiffres|numero|vous rappeler sur/.test(words)) return false;
+      if (/\b(non|mais|attendez|erreur|plutot|rectifie|pas|sauf|change)\b/.test(answer)) return false;
+      const approval = /\b(oui|ok|exact|exactement|parfait|correct|confirme|tout bon|absolument|valide|c est (bien )?(ca|cela|bon)|d accord|tout a fait)\b/;
+      const summaryQuestion = /c est bien (cela|ca)|confirmez vous|est ce (bien )?(correct|exact)/;
+      return approval.test(answer) && summaryQuestion.test(words);
+    }
+  }
+  return false;
+}
+
 function formatValidatedSms(validated: ValidatedToolPayload, callerPhone?: string): string {
   switch (validated.tool) {
     case 'enregistrer_reservation':
@@ -343,6 +373,18 @@ export function createApp(config: AppConfig, deps: ServerDeps = {}): Express {
         }
       }
 
+      if (toolName === 'enregistrer_reservation' && !hasTripConfirmation(rawArgs, message?.artifact)) {
+        log({ requestId, event: 'vapi_confirmation_required', tool: toolName, status: 'pending' });
+        results.push({
+          toolCallId,
+          result: JSON.stringify({
+            ok: false,
+            error_code: 'CONFIRMATION_REQUIRED',
+            instruction_pour_sophie: "Aucun SMS envoyé. Résumez le trajet, demandez « C'est bien cela ? » et attendez la confirmation du trajet avant de réessayer.",
+          }),
+        });
+        continue;
+      }
       const outcome = await executeToolCall(toolName, rawArgs, callerPhone, requestId);
       results.push({
         toolCallId,

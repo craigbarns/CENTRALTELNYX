@@ -39,8 +39,17 @@ export function buildVapiAssistantPayload(
       const w = t.webhook as {
         name: string;
         description: string;
-        body_parameters: Record<string, unknown>;
+        body_parameters: { properties: Record<string, unknown>; required: string[] };
       };
+      if (w.name === 'enregistrer_reservation') {
+        w.description = "Transmet la demande par SMS. Utiliser uniquement après le résumé du trajet et l'accord explicite du patient sur ce résumé. Un accord sur le numéro ne suffit jamais.";
+        w.body_parameters.properties.confirmation_trajet = {
+          type: 'string',
+          enum: ['trajet_confirme', 'telephone_seul', 'en_attente'],
+          description: "Objet de l'accord reçu. trajet_confirme exige une réponse affirmative au résumé du trajet dans un tour distinct. Une réponse sur le numéro seul vaut telephone_seul.",
+        };
+        w.body_parameters.required.push('confirmation_trajet');
+      }
       return {
         type: 'function',
         async: false,

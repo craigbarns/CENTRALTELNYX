@@ -32,6 +32,7 @@ const testConfig: AppConfig = {
 describe('POST /webhooks/vapi', () => {
   const reservation = {
     patient_name: 'Patient Test',
+    confirmation_trajet: 'trajet_confirme',
     callback_phone: '06 39 98 00 42',
     transport_date: '2027-01-08',
     appointment_time: '10h30',
@@ -45,6 +46,51 @@ describe('POST /webhooks/vapi', () => {
     id: 'tc-resa',
     function: { name: 'enregistrer_reservation', arguments: reservation },
   };
+
+  it.each([
+    ['telephone_seul', 'Il se termine bien par quarante-deux ?', 'Oui'],
+    ['trajet_confirme', 'Il se termine bien par quarante-deux ?', 'Oui. Je pars vendredi à dix heures.'],
+    ['trajet_confirme', 'La Timone à dix heures, c’est bien cela ?', 'Non, onze heures.'],
+    ['trajet_confirme', 'La Timone à dix heures, c’est bien cela ?', 'Attendez.'],
+    [undefined, 'La Timone à dix heures, c’est bien cela ?', 'Oui.'],
+  ])('does not send for %s after “%s” and “%s”', async (confirmation, question, answer) => {
+    const sendSms = vi.fn<typeof sendDispatchSms>();
+    const app = createApp(testConfig, { sendSms, log: () => {} });
+    const res = await request(app).post('/webhooks/vapi')
+      .set('X-Vapi-Secret', testConfig.webhookSecret)
+      .send({ message: {
+        type: 'tool-calls',
+        artifact: { messages: [{ role: 'bot', message: question }, { role: 'user', message: answer }] },
+        toolCallList: [{
+          id: 'tc-wait',
+          function: { ...invocation.function, arguments: { ...reservation, confirmation_trajet: confirmation } },
+        }],
+      } });
+    expect(JSON.parse(res.body.results[0].result)).toMatchObject({
+      ok: false, error_code: 'CONFIRMATION_REQUIRED',
+    });
+    expect(sendSms).not.toHaveBeenCalled();
+  });
+
+  it('sends after the caller confirms the corrected time in a separate turn', async () => {
+    const sendSms = vi.fn<typeof sendDispatchSms>(async () => ({ ok: true, messageId: 'approved' }));
+    const app = createApp(testConfig, { sendSms, log: () => {} });
+    const res = await request(app).post('/webhooks/vapi')
+      .set('X-Vapi-Secret', testConfig.webhookSecret)
+      .send({ message: {
+        type: 'tool-calls',
+        artifact: { messagesOpenAIFormatted: [
+          { role: 'assistant', content: 'Il se termine bien par quarante-deux ?' },
+          { role: 'user', content: 'Oui.' },
+          { role: 'assistant', content: 'Le rendez-vous est à dix heures trente, c’est bien ça ?' },
+          { role: 'user', content: 'Oui, exactement.' },
+          { role: 'assistant', content: null, tool_calls: [invocation] },
+        ] },
+        toolCallList: [invocation],
+      } });
+    expect(JSON.parse(res.body.results[0].result).ok).toBe(true);
+    expect(sendSms).toHaveBeenCalledTimes(1);
+  });
 
   it('handles a long call and dispatches once for repeated representations of one tool invocation', async () => {
     const sendSms = vi.fn<typeof sendDispatchSms>(async () => ({ ok: true, messageId: 'unique' }));
@@ -318,6 +364,12 @@ describe('buildVapiAssistantPayload', () => {
     expect(instructions).toContain('`endCall`');
     expect(instructions).not.toMatch(/hangup|caller_phone|transfer_available|current_datetime_paris/);
     expect(model.tools).toHaveLength(5);
+    expect(model.tools[0]).toMatchObject({
+      function: {
+        name: 'enregistrer_reservation',
+        parameters: { required: expect.arrayContaining(['confirmation_trajet']) },
+      },
+    });
     for (const tool of model.tools) {
       expect(tool.type).toBe('function');
       expect(tool.messages).toEqual([{ type: 'request-start', content: "Un instant, s'il vous plaît." }]);
