@@ -44,6 +44,8 @@ export function buildVapiAssistantPayload(
       return {
         type: 'function',
         async: false,
+        // Otherwise Vapi can insert a casual filler such as “Attends une seconde”.
+        messages: [{ type: 'request-start', content: "Un instant, s'il vous plaît." }],
         function: {
           name: w.name,
           description: w.description,

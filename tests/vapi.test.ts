@@ -320,6 +320,7 @@ describe('buildVapiAssistantPayload', () => {
     expect(model.tools).toHaveLength(5);
     for (const tool of model.tools) {
       expect(tool.type).toBe('function');
+      expect(tool.messages).toEqual([{ type: 'request-start', content: "Un instant, s'il vous plaît." }]);
       const server = tool.server as { url: string; credentialId?: string };
       expect(server.url).toBe('https://sophie.up.railway.app/webhooks/vapi');
       expect(server.credentialId).toBe('cred-vapi-1');
