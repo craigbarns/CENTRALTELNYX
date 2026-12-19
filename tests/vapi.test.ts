@@ -167,11 +167,26 @@ describe('buildVapiAssistantPayload', () => {
     const artifactPlan = payload.artifactPlan as { recordingEnabled: boolean };
     expect(artifactPlan.recordingEnabled).toBe(false);
 
-    const voice = payload.voice as { provider: string; voiceId: string; model: string; language: string };
+    const voice = payload.voice as {
+      provider: string;
+      voiceId: string;
+      model: string;
+      language: string;
+      chunkPlan: { enabled: boolean; minCharacters: number; formatPlan: { enabled: boolean } };
+    };
     expect(voice.provider).toBe('cartesia');
     expect(voice.voiceId).toBe('65b25c5d-ff07-4687-a04c-da2f43ef6fa9');
     expect(voice.model).toBe('sonic-3');
     expect(voice.language).toBe('fr');
+    expect(voice.chunkPlan.enabled).toBe(true);
+    expect(voice.chunkPlan.formatPlan.enabled).toBe(false);
+
+    const stopSpeakingPlan = payload.stopSpeakingPlan as {
+      numWords: number;
+      voiceSeconds: number;
+      backoffSeconds: number;
+    };
+    expect(stopSpeakingPlan.numWords).toBeGreaterThanOrEqual(2);
 
     const transcriber = payload.transcriber as { provider: string; language: string; model: string };
     expect(transcriber.provider).toBe('deepgram');
@@ -180,10 +195,13 @@ describe('buildVapiAssistantPayload', () => {
     const model = payload.model as {
       provider: string;
       model: string;
+      maxTokens: number;
       messages: Array<{ role: string; content: string }>;
       tools: Array<Record<string, unknown>>;
     };
+    expect(model.maxTokens).toBeGreaterThanOrEqual(500);
     expect(model.messages[0]?.content.startsWith(systemPrompt.trim())).toBe(true);
+    expect(model.messages[0]?.content).toMatch(/groupes de deux chiffres/i);
     expect(model.tools).toHaveLength(5);
     for (const tool of model.tools) {
       expect(tool.type).toBe('function');

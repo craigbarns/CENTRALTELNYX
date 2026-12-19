@@ -83,6 +83,14 @@ export function buildVapiAssistantPayload(
       model: 'sonic-3',
       voiceId: opts.voiceId ?? '65b25c5d-ff07-4687-a04c-da2f43ef6fa9',
       language: 'fr',
+      chunkPlan: {
+        enabled: true,
+        minCharacters: 30,
+        punctuationBoundaries: ['.', '!', '?', ';', ':'],
+        formatPlan: {
+          enabled: false,
+        },
+      },
       fallbackPlan: {
         voices: [
           {
@@ -98,6 +106,7 @@ export function buildVapiAssistantPayload(
       provider: 'openai',
       model: opts.model ?? 'gpt-4.1',
       temperature: 0.3,
+      maxTokens: 600,
       messages: [
         {
           role: 'system',
@@ -113,6 +122,11 @@ export function buildVapiAssistantPayload(
         onNoPunctuationSeconds: 1.5,
         onNumberSeconds: 1.2,
       },
+    },
+    stopSpeakingPlan: {
+      numWords: 2,
+      voiceSeconds: 0.3,
+      backoffSeconds: 1.0,
     },
     artifactPlan: {
       recordingEnabled: opts.recordingEnabled ?? false,
