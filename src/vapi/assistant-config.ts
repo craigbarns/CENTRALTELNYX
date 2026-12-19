@@ -79,21 +79,16 @@ export function buildVapiAssistantPayload(
       smartFormat: true,
     },
     voice: {
-      provider: '11labs',
-      voiceId: opts.voiceId ?? '7VoxpuBC4ZIcnW14yi9m',
-      model: 'eleven_flash_v2_5',
+      provider: 'cartesia',
+      model: 'sonic-3',
+      voiceId: opts.voiceId ?? '65b25c5d-ff07-4687-a04c-da2f43ef6fa9',
       language: 'fr',
-      stability: 0.42,
-      similarityBoost: 0.8,
-      style: 0.15,
-      useSpeakerBoost: true,
-      speed: 1.0,
       fallbackPlan: {
         voices: [
           {
-            provider: 'cartesia',
-            model: 'sonic-3',
-            voiceId: '65b25c5d-ff07-4687-a04c-da2f43ef6fa9',
+            provider: '11labs',
+            model: 'eleven_flash_v2_5',
+            voiceId: 'FvmvwvObRqIHojkEGh5N',
             language: 'fr',
           },
         ],
