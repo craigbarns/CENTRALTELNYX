@@ -46,6 +46,25 @@ describe('POST /webhooks/vapi', () => {
     id: 'tc-resa',
     function: { name: 'enregistrer_reservation', arguments: reservation },
   };
+  const confirmedMessages = [
+    { role: 'bot', message: 'Vendredi à dix heures trente à la Timone, c’est bien cela ?' },
+    { role: 'user', message: 'Oui, exactement.' },
+  ];
+
+  it('offers a callback if no exchange is available, even when the model claims approval', async () => {
+    const sendSms = vi.fn<typeof sendDispatchSms>();
+    const app = createApp(testConfig, { sendSms, log: () => {} });
+    const res = await request(app).post('/webhooks/vapi')
+      .set('X-Vapi-Secret', testConfig.webhookSecret)
+      .send({ message: {
+        type: 'tool-calls', artifact: { messages: [{ role: 'system', message: 'Test' }] },
+        toolCallList: [invocation],
+      } });
+    expect(JSON.parse(res.body.results[0].result)).toMatchObject({
+      ok: false, error_code: 'CONFIRMATION_UNAVAILABLE',
+    });
+    expect(sendSms).not.toHaveBeenCalled();
+  });
 
   it.each([
     ['telephone_seul', 'Il se termine bien par quarante-deux ?', 'Oui'],
@@ -98,7 +117,7 @@ describe('POST /webhooks/vapi', () => {
     const res = await request(app).post('/webhooks/vapi')
       .set('X-Vapi-Secret', testConfig.webhookSecret)
       .send({ message: {
-        type: 'tool-calls', artifact: { transcript: 'x'.repeat(90 * 1024) },
+        type: 'tool-calls', artifact: { messages: confirmedMessages, transcript: 'x'.repeat(90 * 1024) },
         toolCallList: [invocation, invocation],
         toolWithToolCallList: [{ toolCall: invocation }],
       } });
@@ -115,7 +134,7 @@ describe('POST /webhooks/vapi', () => {
     const res = await request(app).post('/webhooks/vapi')
       .set('X-Vapi-Secret', testConfig.webhookSecret)
       .send({ message: {
-        type: 'tool-calls', toolCallList: [], toolWithToolCallList: [{ toolCall: invocation }],
+        type: 'tool-calls', messages: confirmedMessages, toolCallList: [], toolWithToolCallList: [{ toolCall: invocation }],
       } });
     expect(res.body.results[0].toolCallId).toBe(invocation.id);
     expect(sendSms).toHaveBeenCalledTimes(1);
@@ -139,7 +158,7 @@ describe('POST /webhooks/vapi', () => {
       const res = await request(app).post('/webhooks/vapi')
         .set('X-Vapi-Secret', testConfig.webhookSecret)
         .send({ message: {
-          type: 'tool-calls', call: { customer: { number: '+33639980042' } },
+          type: 'tool-calls', messages: confirmedMessages, call: { customer: { number: '+33639980042' } },
           toolCallList: [{
             id: 'tc-bad-number',
             function: { ...invocation.function, arguments: { ...reservation, callback_phone: phone } },
@@ -156,7 +175,7 @@ describe('POST /webhooks/vapi', () => {
     const app = createApp({ ...testConfig, dryRunSms: true }, { log: () => {} });
     const res = await request(app).post('/webhooks/vapi')
       .set('X-Vapi-Secret', testConfig.webhookSecret)
-      .send({ message: { type: 'tool-calls', toolCallList: [invocation] } });
+      .send({ message: { type: 'tool-calls', messages: confirmedMessages, toolCallList: [invocation] } });
     expect(JSON.parse(res.body.results[0].result)).toMatchObject({
       ok: false, error_code: 'SMS_DRY_RUN',
     });
@@ -361,6 +380,7 @@ describe('buildVapiAssistantPayload', () => {
     expect(instructions).toContain('sans relire le téléphone');
     expect(instructions).toContain('deux derniers chiffres en toutes lettres');
     expect(instructions).toContain('INVALID_PAYLOAD');
+    expect(instructions).toContain('CONFIRMATION_UNAVAILABLE');
     expect(instructions).toContain('`endCall`');
     expect(instructions).not.toMatch(/hangup|caller_phone|transfer_available|current_datetime_paris/);
     expect(model.tools).toHaveLength(5);

@@ -64,15 +64,18 @@ function extractToolArguments(body: unknown): unknown {
 }
 
 // Inspect the most recent exchange only, without persisting or logging speech.
-// With transcripts disabled, Vapi may supply just the system message.
-function hasTripConfirmation(args: unknown, artifact: unknown): boolean {
-  if (asRecord(args)?.confirmation_trajet !== 'trajet_confirme') return false;
-  const history = asRecord(artifact);
-  const turns = [history?.messages, history?.messagesOpenAIFormatted]
+// A model-supplied flag alone is insufficient if Vapi omits the exchange.
+function checkTripConfirmation(
+  args: unknown, message: Record<string, unknown> | undefined,
+): 'confirmed' | 'pending' | 'unavailable' {
+  const history = asRecord(message?.artifact);
+  const turns = [history?.messages, history?.messagesOpenAIFormatted, message?.messages]
     .find((list): list is unknown[] =>
-      Array.isArray(list) && list.some((item) => asRecord(item)?.role === 'user'),
+      Array.isArray(list) && list.some((item) => asRecord(item)?.role === 'user')
+        && list.some((item) => ['bot', 'assistant'].includes(String(asRecord(item)?.role))),
     );
-  if (!turns) return true;
+  if (!turns) return 'unavailable';
+  if (asRecord(args)?.confirmation_trajet !== 'trajet_confirme') return 'pending';
 
   let answer = '';
   for (const item of turns.toReversed()) {
@@ -83,14 +86,14 @@ function hasTripConfirmation(args: unknown, artifact: unknown): boolean {
     if (turn?.role === 'user') {
       answer = words + ' ' + answer;
     } else if (answer && (turn?.role === 'bot' || turn?.role === 'assistant')) {
-      if (/se termine|derniers chiffres|numero|vous rappeler sur/.test(words)) return false;
-      if (/\b(non|mais|attendez|erreur|plutot|rectifie|pas|sauf|change)\b/.test(answer)) return false;
+      if (/se termine|derniers chiffres|numero|vous rappeler sur/.test(words)) return 'pending';
+      if (/\b(non|mais|attendez|erreur|plutot|rectifie|pas|sauf|change)\b/.test(answer)) return 'pending';
       const approval = /\b(oui|ok|exact|exactement|parfait|correct|confirme|tout bon|absolument|valide|c est (bien )?(ca|cela|bon)|d accord|tout a fait)\b/;
       const summaryQuestion = /c est bien (cela|ca)|confirmez vous|est ce (bien )?(correct|exact)/;
-      return approval.test(answer) && summaryQuestion.test(words);
+      return approval.test(answer) && summaryQuestion.test(words) ? 'confirmed' : 'pending';
     }
   }
-  return false;
+  return 'pending';
 }
 
 function formatValidatedSms(validated: ValidatedToolPayload, callerPhone?: string): string {
@@ -373,14 +376,20 @@ export function createApp(config: AppConfig, deps: ServerDeps = {}): Express {
         }
       }
 
-      if (toolName === 'enregistrer_reservation' && !hasTripConfirmation(rawArgs, message?.artifact)) {
-        log({ requestId, event: 'vapi_confirmation_required', tool: toolName, status: 'pending' });
+      const confirmation = toolName === 'enregistrer_reservation'
+        ? checkTripConfirmation(rawArgs, message)
+        : 'confirmed';
+      if (confirmation !== 'confirmed') {
+        const missing = confirmation === 'unavailable';
+        log({ requestId, event: 'vapi_confirmation_required', tool: toolName, status: confirmation });
         results.push({
           toolCallId,
           result: JSON.stringify({
             ok: false,
-            error_code: 'CONFIRMATION_REQUIRED',
-            instruction_pour_sophie: "Aucun SMS envoyé. Résumez le trajet, demandez « C'est bien cela ? » et attendez la confirmation du trajet avant de réessayer.",
+            error_code: missing ? 'CONFIRMATION_UNAVAILABLE' : 'CONFIRMATION_REQUIRED',
+            instruction_pour_sophie: missing
+              ? "Aucun SMS envoyé. Vérification indisponible. Proposez un rappel par le responsable et attendez l'accord avant de demander le rappel."
+              : "Aucun SMS envoyé. Résumez le trajet, demandez « C'est bien cela ? » et attendez la confirmation du trajet avant de réessayer.",
           }),
         });
         continue;
